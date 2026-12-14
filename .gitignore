@@ -1,0 +1,20 @@
+# Secrets
+.env
+
+# BIRD data is CC BY-SA 4.0: download it, never commit it
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Eval outputs (per-question logs; summary numbers go into docs/plan.md)
+evals/results/
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# OS
+.DS_Store
