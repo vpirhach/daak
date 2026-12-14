@@ -11,6 +11,7 @@ dependencies = [
 [project.scripts]
 daak-download = "daak_evals.download:main"
 daak-baseline = "daak_evals.run_baseline:main"
+daak-agent = "daak_evals.run_agent:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
