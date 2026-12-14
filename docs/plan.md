@@ -302,7 +302,7 @@ Fill in one row whenever a step produces new numbers. This table goes into the R
 
 | Setup | From step | Accuracy | Average time per answer | Cost per correct answer |
 | --- | --- | --- | --- | --- |
-| One prompt, hosted model | 1 |  |  |  |
+| One prompt, hosted model (Claude Haiku 5.5) | 1 | 60.4% (302/500) | 5.1 s | $0.0016 |
 | Agent with tools, hosted model | 2 |  |  |  |
 | Agent with schema search, hosted model | 3 |  |  |  |
 | Agent, small self-hosted model on CPU | 6 |  |  |  |
@@ -310,9 +310,19 @@ Fill in one row whenever a step produces new numbers. This table goes into the R
 | Agent with cheapest-first escalation | 9 |  |  |  |
 | LangGraph runner, same routing | 10 |  |  |  |
 
+Early preview from step 1 (one prompt, local Ollama on the M2 Max, partial runs, so small samples). Redo properly in step 6:
+
+| Setup | Questions | Accuracy | Average time per answer | Same questions on Haiku |
+| --- | --- | --- | --- | --- |
+| qwen2.5:7b | first 62 | 3% (2/62) | 14.5 s | n/a |
+| qwen3.8:27b, thinking on | first 15 | 40% (6/15) | 70 s | 60% (9/15) |
+| qwen3.8:27b, thinking off | first 15 | 27% (4/15) | 39 s | 60% (9/15) |
+
+Data: BIRD "Mini-Dev 1024" (2026-10 release); 460 of 500 questions are "challenging".
+
 ## Checklist
 
-- [ ] Step 1: Data and a baseline score
+- [x] Step 1: Data and a baseline score
 - [ ] Step 2: The agent loop with database tools
 - [ ] Step 3: Finding the right tables (RAG)
 - [ ] Step 4: Run journal, cost and the chat UI
