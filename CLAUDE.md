@@ -33,8 +33,11 @@ alone is not the goal; the user must understand how it was built.
   hand-coding. In code, put `# REVIEW:` (Python, YAML) or `// REVIEW:` (TypeScript) comments on
   the lines that matter most: non-obvious decisions, trade-offs, places where a bug would hide.
   Each note says *what to look at and why*. List every REVIEW spot in the step summary.
-- **Commits:** propose the message, wait for the user's approval, then commit and push to
-  `origin` (github.com/vpirhach/daak). One commit per step.
+- **Never push to `main`.** Each step gets its own branch (e.g. `step-1-baseline`) and a pull
+  request on github.com/vpirhach/daak. The user reviews and asks questions in the PR, then merges.
+  Propose the commit message and wait for approval before committing. No `Co-Authored-By`
+  lines in commit messages. The PR description lists
+  what was built, the REVIEW spots and the eval numbers.
 - **Run the evals at the end of every step from step 2 on**, and report the numbers for the
   results table in `docs/plan.md`.
 - **No LangChain or LangGraph before step 10.** The agent loop is hand-written first.
@@ -64,6 +67,21 @@ alone is not the goal; the user must understand how it was built.
 | UI | React + Vite + TypeScript, streaming over SSE |
 | CI | GitHub Actions |
 
+## Commands
+
+Run from `evals/`:
+
+- `uv sync`: install dependencies
+- `uv run pytest`: tests (no network, no BIRD data needed)
+- `uv run daak-download`: fetch questions (Hugging Face, checksum-verified) and extract databases
+  into `data/bird/` (gitignored)
+- `uv run daak-baseline --backend ollama --model qwen2.5:7b --limit 20`: local model
+- `uv run daak-baseline --backend openrouter --model anthropic/claude-haiku-5.5`: hosted model
+- Per-question results: `evals/results/<timestamp>-<model>.jsonl` (gitignored)
+
+Data notes: the questions are BIRD "Mini-Dev 1024" (2026-10 release, 92% challenging); the databases come
+from the 2024 `minidev.zip`. All 500 gold queries run cleanly against them.
+
 ## Layout
 
 - `evals/`: Python eval runner (BIRD scoring, accuracy, latency, tokens, cost)
@@ -80,4 +98,6 @@ a model is down. Only the hosted models are outside the cluster.
 
 ## Progress
 
-Current step: **not started** (step 1 next). Update this line when a step is done.
+Current step: **step 1 done** (baseline: Haiku 5.5, 60.4%); step 2 next. Update this line when a step is done.
+Local models (Ollama on the Mac) were previewed early in step 1: too slow for full runs (27B ≈ 40–70 s/question).
+Use hosted models for evals until step 6.
