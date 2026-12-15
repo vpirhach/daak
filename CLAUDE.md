@@ -54,7 +54,7 @@ alone is not the goal; the user must understand how it was built.
 
 | Part | Choice |
 | --- | --- |
-| Agent and gateway | TypeScript, Node.js, Fastify |
+| Agent and gateway | TypeScript, Node.js 24 (built-in `node:sqlite`), Fastify |
 | Eval runner | Python, managed with uv |
 | Agent loop | Hand-written (`AgentRunner` interface); LangGraph.js from step 10 |
 | Local models | Ollama on CPU |
@@ -77,7 +77,13 @@ Run from `evals/`:
   into `data/bird/` (gitignored)
 - `uv run daak-baseline --backend ollama --model qwen2.5:7b --limit 20`: local model
 - `uv run daak-baseline --backend openrouter --model anthropic/claude-haiku-5.5`: hosted model
+- `uv run daak-agent --model anthropic/claude-haiku-5.5 --limit 20`: score the agent service (start it first)
 - Per-question results: `evals/results/<timestamp>-<model>.jsonl` (gitignored)
+
+Run from `agent/` (Node 24, see `.nvmrc`; run `nvm use` first):
+
+- `npm install`, `npm test` (no network, no BIRD data), `npm run typecheck`
+- `npm start`: agent on `127.0.0.1:3000` (`POST /ask {question, evidence?, db_id, model?}`, `GET /healthz`)
 
 Data notes: the questions are BIRD "Mini-Dev 1024" (2026-10 release, 92% challenging); the databases come
 from the 2024 `minidev.zip`. All 500 gold queries run cleanly against them.
@@ -85,7 +91,8 @@ from the 2024 `minidev.zip`. All 500 gold queries run cleanly against them.
 ## Layout
 
 - `evals/`: Python eval runner (BIRD scoring, accuracy, latency, tokens, cost)
-- `agent/`: TypeScript agent service (`POST /ask`)
+- `agent/`: TypeScript agent service (`POST /ask`). `src/agent/loop-runner.ts` is the hand-written
+  loop; each SQL query runs in a child process (`src/db/sql-child.mjs`) so a timeout can kill it
 - `docs/`: plan and design notes
 - `notes.md`: the user's learning log, one paragraph per step. Don't edit it unless asked.
 
@@ -98,6 +105,6 @@ a model is down. Only the hosted models are outside the cluster.
 
 ## Progress
 
-Current step: **step 1 done** (baseline: Haiku 5.5, 60.4%); step 2 next. Update this line when a step is done.
+Current step: **step 2 done** (agent with tools: Haiku 5.5, 75.8%; baseline 60.4%); step 3 next. Update this line when a step is done.
 Local models (Ollama on the Mac) were previewed early in step 1: too slow for full runs (27B ≈ 40–70 s/question).
 Use hosted models for evals until step 6.

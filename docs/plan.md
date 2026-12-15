@@ -303,7 +303,7 @@ Fill in one row whenever a step produces new numbers. This table goes into the R
 | Setup | From step | Accuracy | Average time per answer | Cost per correct answer |
 | --- | --- | --- | --- | --- |
 | One prompt, hosted model (Claude Haiku 5.5) | 1 | 60.4% (302/500) | 5.1 s | $0.0016 |
-| Agent with tools, hosted model | 2 |  |  |  |
+| Agent with tools, hosted model (Claude Haiku 5.5) | 2 | 75.8% (379/500) | 9.6 s | $0.0029 |
 | Agent with schema search, hosted model | 3 |  |  |  |
 | Agent, small self-hosted model on CPU | 6 |  |  |  |
 | Agent, larger self-hosted model on GPU | 8 |  |  |  |

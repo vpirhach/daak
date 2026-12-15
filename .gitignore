@@ -10,6 +10,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Node
+node_modules/
+
 # Eval outputs (per-question logs; summary numbers go into docs/plan.md)
 evals/results/
 
