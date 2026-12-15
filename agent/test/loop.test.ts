@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { LoopRunner } from "../src/agent/loop-runner.ts";
-import { defaultTools } from "../src/tools/index.ts";
+import { exploreTools } from "../src/tools/index.ts";
 import { call, FakeLlm, makeToyDb, toolTurn } from "./helpers.ts";
 
 const req = { question: "How many schools are there?", dbId: "toy", model: "fake" };
@@ -16,7 +16,7 @@ describe("LoopRunner", () => {
       toolTurn(call("run_sql", { sql: "SELECT COUNT(*) FROM schools" })),
       toolTurn(call("submit_answer", { sql: "SELECT COUNT(*) FROM schools", answer: "There are 60 schools." })),
     ]);
-    const r = await new LoopRunner(llm, defaultTools).run(req);
+    const r = await new LoopRunner(llm, exploreTools).run(req);
 
     expect(r).toMatchObject({ stopReason: "answered", sql: "SELECT COUNT(*) FROM schools", turns: 3 });
     expect(r.answer).toBe("There are 60 schools.");
@@ -34,7 +34,7 @@ describe("LoopRunner", () => {
       toolTurn(call("run_sql", { sql: "SELECT COUNT(*) FROM school" })),
       toolTurn(call("submit_answer", { sql: "SELECT COUNT(*) FROM schools", answer: "60" })),
     ]);
-    const r = await new LoopRunner(llm, defaultTools).run(req);
+    const r = await new LoopRunner(llm, exploreTools).run(req);
 
     const toolMsg = llm.sent[1]!.at(-1)!;
     expect(toolMsg).toMatchObject({ role: "tool", content: "SQL error: no such table: school" });
@@ -45,7 +45,7 @@ describe("LoopRunner", () => {
     const a = call("describe_table", { table: "schools" });
     const b = call("describe_table", { table: "scores" });
     const llm = new FakeLlm([toolTurn(a, b), toolTurn(call("submit_answer", { sql: "SELECT 1", answer: "1" }))]);
-    await new LoopRunner(llm, defaultTools).run(req);
+    await new LoopRunner(llm, exploreTools).run(req);
 
     const tools = llm.sent[1]!.filter((m) => m.role === "tool");
     expect(tools.map((m) => (m as { tool_call_id: string }).tool_call_id)).toEqual([a.id, b.id]);
@@ -56,7 +56,7 @@ describe("LoopRunner", () => {
       toolTurn(call("drop_database", {}), call("run_sql", "{not json")),
       toolTurn(call("submit_answer", { sql: "SELECT 1", answer: "1" })),
     ]);
-    const r = await new LoopRunner(llm, defaultTools).run(req);
+    const r = await new LoopRunner(llm, exploreTools).run(req);
 
     const [unknown, badJson] = llm.sent[1]!.slice(-2);
     expect(unknown).toMatchObject({ content: expect.stringMatching(/^Unknown tool "drop_database"/) });
@@ -70,7 +70,7 @@ describe("LoopRunner", () => {
       toolTurn(call("run_sql", { sql: "SELECT broken" })),
       toolTurn(call("list_tables", {})),
     ]);
-    const r = await new LoopRunner(llm, defaultTools, { maxTurns: 3 }).run(req);
+    const r = await new LoopRunner(llm, exploreTools, { maxTurns: 3 }).run(req);
     expect(r).toMatchObject({ stopReason: "max_turns", turns: 3, sql: "SELECT id FROM schools LIMIT 1" });
   });
 
@@ -79,7 +79,7 @@ describe("LoopRunner", () => {
       toolTurn(call("run_sql", { sql: "SELECT COUNT(*) FROM schools" })),
       { role: "assistant", content: "There are 60 schools." },
     ]);
-    const r = await new LoopRunner(llm, defaultTools).run(req);
+    const r = await new LoopRunner(llm, exploreTools).run(req);
     expect(r).toMatchObject({ stopReason: "no_tool_call", answer: "There are 60 schools.", sql: "SELECT COUNT(*) FROM schools" });
   });
 
@@ -88,7 +88,7 @@ describe("LoopRunner", () => {
       toolTurn(call("submit_answer", { sql: "SELECT nope FROM schools", answer: "?" })),
       toolTurn(call("submit_answer", { sql: "SELECT COUNT(*) FROM schools", answer: "60" })),
     ]);
-    const r = await new LoopRunner(llm, defaultTools).run(req);
+    const r = await new LoopRunner(llm, exploreTools).run(req);
     expect(r).toMatchObject({ stopReason: "answered", turns: 2 });
   });
 
@@ -97,13 +97,13 @@ describe("LoopRunner", () => {
       toolTurn(call("run_sql", { sql: "SELECT name FROM schools" })),
       toolTurn(call("submit_answer", { sql: "SELECT 1", answer: "1" })),
     ]);
-    await new LoopRunner(llm, defaultTools, { maxToolChars: 40 }).run(req);
+    await new LoopRunner(llm, exploreTools, { maxToolChars: 40 }).run(req);
     expect(llm.sent[1]!.at(-1)).toMatchObject({ content: expect.stringMatching(/output cut at 40 characters\)$/) });
   });
 
   it("reports a failed model call with the usage spent so far", async () => {
     const llm = new FakeLlm([toolTurn(call("list_tables", {})), new Error("HTTP 503")]);
-    const r = await new LoopRunner(llm, defaultTools).run(req);
+    const r = await new LoopRunner(llm, exploreTools).run(req);
     expect(r).toMatchObject({ stopReason: "error", error: "HTTP 503", turns: 2 });
     expect(r.usage.promptTokens).toBe(100);
   });

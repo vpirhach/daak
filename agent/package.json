@@ -10,14 +10,18 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
+    "index": "tsx src/schema-index/cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "fastify": "^5.12.9"
+    "csv-parse": "^7.0.3",
+    "fastify": "^5.12.9",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

@@ -80,7 +80,8 @@ def summarize(outcomes: list[Outcome], wall_s: float) -> str:
     return "\n".join(lines)
 
 
-def run_all(label: str, questions: list[Question], score_one: Callable[[Question], Outcome], workers: int) -> None:
+def run_all(label: str, questions: list[Question], score_one: Callable[[Question], Outcome],
+            workers: int) -> list[Outcome]:
     """Score every question in parallel, stream results to a JSONL file, print a summary."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -100,3 +101,4 @@ def run_all(label: str, questions: list[Question], score_one: Callable[[Question
 
     print("\n" + summarize(outcomes, time.monotonic() - start))
     print(f"\nPer-question details: {out_path}")
+    return outcomes

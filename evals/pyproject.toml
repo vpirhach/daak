@@ -12,6 +12,9 @@ dependencies = [
 daak-download = "daak_evals.download:main"
 daak-baseline = "daak_evals.run_baseline:main"
 daak-agent = "daak_evals.run_agent:main"
+daak-retrieval = "daak_evals.retrieval:main"
+daak-diff = "daak_evals.diff:main"
+daak-smoke = "daak_evals.smoke:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

@@ -25,16 +25,27 @@ class AgentReply:
 
 class AgentClient:
     def __init__(self, url: str, model: str, timeout_s: float = 600):
-        self.url = url.rstrip("/") + "/ask"
+        self.base = url.rstrip("/")
+        self.url = self.base + "/ask"
         self.model = model
         self.timeout_s = timeout_s
+
+    def config(self) -> dict:
+        """What /healthz reports: toolset, k, embedding model. Used to name result files."""
+        with urllib.request.urlopen(self.base + "/healthz", timeout=10) as resp:
+            return json.load(resp)
+
+    def search(self, db_id: str, query: str, k: int) -> list[dict]:
+        """The agent's schema search on its own, no model involved (POST /search_schema)."""
+        req = _json_request(self.base + "/search_schema", {"db_id": db_id, "query": query, "k": k})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.load(resp)["hits"]
 
     def ask(self, q: Question) -> AgentReply:
         body = {"question": q.question, "db_id": q.db_id, "model": self.model}
         if q.evidence:
             body["evidence"] = q.evidence
-        req = urllib.request.Request(self.url, data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
+        req = _json_request(self.url, body)
         start = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
@@ -61,3 +72,7 @@ class AgentClient:
             latency_s=latency,
             raw=data,
         )
+
+
+def _json_request(url: str, body: dict) -> urllib.request.Request:
+    return urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})

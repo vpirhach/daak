@@ -2,12 +2,13 @@ import { databasePath } from "../db/databases.ts";
 import type { LlmClient } from "../llm/client.ts";
 import type { ChatMessage, ToolCall, ToolSpec, Usage } from "../llm/types.ts";
 import { ToolArgError, type Tool, type ToolContext, type ToolResult } from "../tools/types.ts";
-import { SYSTEM_PROMPT, userMessage } from "./prompt.ts";
+import { EXPLORE_PROMPT, userMessage } from "./prompt.ts";
 import type { AgentRequest, AgentResult, AgentRunner, Step, StopReason } from "./runner.ts";
 
 export interface LoopOptions {
   maxTurns?: number;
   maxToolChars?: number;
+  systemPrompt?: string; // must match the tools: EXPLORE_PROMPT or SEARCH_PROMPT
 }
 
 // The hand-written agent loop: call the model, run the tools it asks for, feed the results
@@ -17,12 +18,14 @@ export class LoopRunner implements AgentRunner {
   private byName: Map<string, Tool>;
   private maxTurns: number;
   private maxToolChars: number;
+  private systemPrompt: string;
 
   constructor(
     private llm: LlmClient,
     tools: Tool[],
-    { maxTurns = 12, maxToolChars = 8000 }: LoopOptions = {},
+    { maxTurns = 12, maxToolChars = 8000, systemPrompt = EXPLORE_PROMPT }: LoopOptions = {},
   ) {
+    this.systemPrompt = systemPrompt;
     this.specs = tools.map((t) => ({
       type: "function",
       function: { name: t.name, description: t.description, parameters: t.parameters },
@@ -36,9 +39,9 @@ export class LoopRunner implements AgentRunner {
   }
 
   async run(req: AgentRequest): Promise<AgentResult> {
-    const ctx: ToolContext = { dbPath: databasePath(req.dbId) }; // throws on a bad db_id
+    const ctx: ToolContext = { dbId: req.dbId, dbPath: databasePath(req.dbId) }; // throws on a bad db_id
     const messages: ChatMessage[] = [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: this.systemPrompt },
       { role: "user", content: userMessage(req) },
     ];
     const usage: Usage = { promptTokens: 0, completionTokens: 0, costUsd: 0 };
