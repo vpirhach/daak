@@ -26,17 +26,22 @@ export const describeTable: Tool = {
     if (columnsResult.error) return { content: `SQL error: ${columnsResult.error}` };
     if (columnsResult.rows.length === 0) return { content: `No table named ${table}. Use list_tables to see the names.` };
 
-    const foreignKeysResult = await runSql(
-      ctx.dbPath,
-      `SELECT "from", "table", "to" FROM pragma_foreign_key_list(${quotedTable})`,
-      { rowLimit: 500 },
-    );
+    const foreignKeys = await foreignKeyLines(ctx.dbPath, table);
 
     const lines = [`Table ${quoteIdent(table)}`, "Columns:", ...columnsResult.rows.map(formatColumn)];
-    if (foreignKeysResult.rows.length > 0) lines.push("Foreign keys:", ...foreignKeysResult.rows.map(formatForeignKey));
+    if (foreignKeys.length > 0) lines.push("Foreign keys:", ...foreignKeys);
     return { content: lines.join("\n") };
   },
 };
+
+// Also used by search_schema (with qualified = true, since it lists several tables), so the model
+// learns how retrieved tables join. describe_table keeps its step 2 output exactly.
+export async function foreignKeyLines(dbPath: string, table: string, qualified = false): Promise<string[]> {
+  const r = await runSql(dbPath, `SELECT "from", "table", "to" FROM pragma_foreign_key_list(${quoteLiteral(table)})`, {
+    rowLimit: 500,
+  });
+  return r.rows.map((row) => formatForeignKey(qualified ? `${table}.` : "", row));
+}
 
 // One line per column, e.g. `  "id" INTEGER PRIMARY KEY NOT NULL`.
 function formatColumn([name, type, pk, notnull]: unknown[]): string {
@@ -47,8 +52,8 @@ function formatColumn([name, type, pk, notnull]: unknown[]): string {
   return `  ${parts.join(" ")}`;
 }
 
-// One line per foreign key, e.g. `  user_id -> users.id`.
-function formatForeignKey([from, toTable, to]: unknown[]): string {
+// One line per foreign key, e.g. `  user_id -> users.id` (or `  orders.user_id -> users.id`).
+function formatForeignKey(prefix: string, [from, toTable, to]: unknown[]): string {
   // `to` is NULL when the FK points at the parent table's primary key implicitly.
-  return `  ${from} -> ${toTable}.${to ?? "(primary key)"}`;
+  return `  ${prefix}${from} -> ${toTable}.${to ?? "(primary key)"}`;
 }

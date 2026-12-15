@@ -7,7 +7,7 @@ import { submitAnswer } from "../src/tools/submit-answer.ts";
 import { ToolArgError } from "../src/tools/types.ts";
 import { makeToyDb } from "./helpers.ts";
 
-const ctx = { dbPath: makeToyDb().dbPath };
+const ctx = { dbId: "toy", dbPath: makeToyDb().dbPath };
 
 describe("tools", () => {
   it("list_tables lists user tables", async () => {

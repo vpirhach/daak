@@ -1,5 +1,6 @@
 export interface ToolContext {
-  dbPath: string; // the database this run is about, already validated
+  dbId: string; // the database this run is about, already validated
+  dbPath: string;
 }
 
 export interface ToolResult {

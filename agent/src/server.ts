@@ -1,6 +1,7 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { AgentRunner } from "./agent/runner.ts";
-import { UnknownDatabaseError } from "./db/databases.ts";
+import { databasePath, UnknownDatabaseError } from "./db/databases.ts";
+import type { SchemaSearcher } from "./schema-index/search.ts";
 
 interface AskBody {
   question: string;
@@ -25,14 +26,61 @@ const askSchema = {
   },
 } as const;
 
-export function buildServer(runner: AgentRunner, defaultModel: string, opts: FastifyServerOptions = {}) {
+interface SearchBody {
+  db_id: string;
+  query: string;
+  k?: number;
+}
+
+const searchSchema = {
+  body: {
+    type: "object",
+    required: ["db_id", "query"],
+    additionalProperties: false,
+    properties: {
+      db_id: { type: "string", minLength: 1 },
+      query: { type: "string", minLength: 1 },
+      k: { type: "integer", minimum: 1, maximum: 200 },
+    },
+  },
+} as const;
+
+export interface ServerExtras {
+  config?: Record<string, unknown>; // reported by /healthz, so eval runs can name themselves
+  searcher?: SchemaSearcher; // enables POST /search_schema
+  defaultK?: number;
+}
+
+export function buildServer(
+  runner: AgentRunner,
+  defaultModel: string,
+  opts: FastifyServerOptions = {},
+  { config = {}, searcher, defaultK = 10 }: ServerExtras = {},
+) {
   // REVIEW: Fastify's validator defaults to removeAdditional: true, which silently DROPS unknown
   // fields even with additionalProperties: false. A client sending { "max_turns": 3 } would get
   // a 200 and no idea the field was ignored. Turning it off makes unknown fields a 400.
   const app = Fastify({ ajv: { customOptions: { removeAdditional: false } }, ...opts });
 
-  // For Kubernetes probes later (step 5): "is the process up and serving?"
-  app.get("/healthz", async () => ({ ok: true }));
+  // For Kubernetes probes later (step 5): "is the process up and serving?" Also says how the
+  // agent is configured (toolset, k), which the eval runner puts in the result file name.
+  app.get("/healthz", async () => ({ ok: true, model: defaultModel, ...config }));
+
+  // Search the schema index directly, without the model: lets the retrieval eval measure the
+  // index on its own, with the exact embedding code the agent uses.
+  if (searcher) {
+    app.post<{ Body: SearchBody }>("/search_schema", { schema: searchSchema }, async (req, reply) => {
+      const { db_id, query, k = defaultK } = req.body;
+      try {
+        databasePath(db_id); // same db_id validation as /ask
+      } catch (e) {
+        if (e instanceof UnknownDatabaseError) return reply.code(400).send({ error: e.message });
+        throw e;
+      }
+      const hits = await searcher.search(db_id, query, k);
+      return { hits };
+    });
+  }
 
   app.post<{ Body: AskBody }>("/ask", { schema: askSchema }, async (req, reply) => {
     const { question, evidence, db_id, model = defaultModel } = req.body;

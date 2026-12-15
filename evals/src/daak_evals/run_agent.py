@@ -34,6 +34,31 @@ def score_one(client: AgentClient, q: Question) -> Outcome:
                    json.dumps(r.raw), turns=r.turns, stop_reason=r.stop_reason)
 
 
+def run_label(config: dict, model: str) -> str:
+    """E.g. agent-search-k10-anthropic/claude-haiku-5.5, from what the agent says it runs."""
+    # REVIEW: the label comes from the running agent (/healthz), not from a flag you type. Runs
+    # at k=5, 10 and 20 differ only in an env var on the agent; a hand-typed label could easily
+    # say k=10 for a run that was really k=5, and the comparison would be wrong without a trace.
+    toolset = config.get("toolset", "explore")  # a step 2 agent reports no toolset
+    k = f"-k{config['k']}" if toolset == "search" and "k" in config else ""
+    return f"agent-{toolset}{k}-{model}"
+
+
+def tool_stats(outcomes: list[Outcome]) -> str:
+    """How the agent used its tools, read from each run's step trace."""
+    fallback = searches = 0
+    for o in outcomes:
+        try:
+            tools = [s["tool"] for s in json.loads(o.reply).get("steps", [])]
+        except (json.JSONDecodeError, AttributeError):
+            continue  # agent was down for this question
+        fallback += "list_tables" in tools
+        searches += tools.count("search_schema")
+    n = len(outcomes)
+    return (f"Used list_tables: {fallback}/{n} = {fallback / n:.1%} of runs\n"
+            f"Avg searches:     {searches / n:.1f} search_schema calls per run")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", required=True)
@@ -43,7 +68,9 @@ def main() -> None:
     args = p.parse_args()
 
     client = AgentClient(args.url, args.model)
-    run_all(f"agent-{args.model}", load_questions()[: args.limit], lambda q: score_one(client, q), args.workers)
+    label = run_label(client.config(), args.model)
+    outcomes = run_all(label, load_questions()[: args.limit], lambda q: score_one(client, q), args.workers)
+    print("\n" + tool_stats(outcomes))
 
 
 if __name__ == "__main__":

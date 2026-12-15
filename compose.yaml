@@ -1,0 +1,34 @@
+# Local services for steps 3–4. Start: docker compose up -d   Stop: docker compose down
+# (add -v to `down` to also delete the data volume).
+services:
+  postgres:
+    # Official Postgres 18 image with the pgvector extension compiled in. Pinned to an exact
+    # version so a re-pull can't change behaviour under us. (A 1.0.0 tag exists, but we found no
+    # changelog for it; 0.8.5 is the newest 0.8 patch and all we use is the vector type and <=>.)
+    image: pgvector/pgvector:0.8.5-pg18
+    environment:
+      POSTGRES_USER: daak
+      POSTGRES_DB: daak
+      # Read from the repo-root .env (Compose loads it automatically). `:?` makes `up` fail with
+      # this message instead of starting a database with an empty password.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      # REVIEW: bound to 127.0.0.1, not 0.0.0.0. Docker's port publishing bypasses the macOS
+      # firewall, so "5432:5432" would expose the database to everyone on your Wi-Fi.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # REVIEW: Postgres 18 images keep data under /var/lib/postgresql/18/docker and expect the
+      # volume at /var/lib/postgresql (older images used /var/lib/postgresql/data). Mounting the
+      # old path makes the container refuse to start.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # "ready" means accepting connections, not just "process started". `docker compose up
+      # --wait` blocks on this, and a Kubernetes readiness probe (step 5) plays the same role.
+      test: ["CMD-SHELL", "pg_isready -U daak -d daak"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  # A named volume lives outside the container, so `docker compose down` keeps the index.
+  pgdata:
